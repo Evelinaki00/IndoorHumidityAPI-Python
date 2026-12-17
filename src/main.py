@@ -1,60 +1,48 @@
 
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, status
 
-from src.models.temperature_measurement import TemperaturMeasurement
-from src.models.temperature_measurement_request import TemperaturMeasurementRequest
+from src.models.humidity_measurement import HumidityMeasurement
+from src.models.humidity_measurement_request import HumidityMeasurementRequest
 
 app = FastAPI()
 
+# Här sparas våra godkända mätningar
 measurements = []
 
 
-@app.get("/api/measurements/temperature", response_model=list[TemperaturMeasurement])
-def get_all_measurements():
-    return sorted(
-        measurements,
-        key=lambda measurement: measurement.measuredAt,
-        reverse=True
-    )
-
-
-@app.get("/api/measurements/temperature/{measurementId}")
-def get_measurement_by_id(measurementId: UUID):
-    measurement = next(
-        (
-            measurement
-            for measurement in measurements
-            if measurement.measurementId == measurementId
-        ),
-        None
-    )
-
-    if measurement is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Measurement not found"
-        )
-
-    return measurement
-
-
+# Ta emot en ny luftfuktighetsmätning
 @app.post(
-    "/api/measurements/temperature",
-    response_model=TemperaturMeasurement,
-    status_code=status.HTTP_200_OK
+    "/api/measurements/inside/humidity",
+    response_model=HumidityMeasurement,
+    status_code=status.HTTP_201_CREATED
 )
-def save_measurement(request: TemperaturMeasurementRequest):
-    measurement = TemperaturMeasurement(
+def save_measurement(request: HumidityMeasurementRequest):
+
+    measurement = HumidityMeasurement(
         measurementId=uuid4(),
-        sensorId=request.sensorId,
-        measuredAt=request.measuredAt,
+        deviceId=request.deviceId,
+        type=request.type,
         location=request.location,
-        temperature=request.temperature,
-        temperatureUnit=request.temperatureUnit
+        value=request.value,
+        unit=request.unit,
+        timestamp=request.timestamp
     )
 
     measurements.append(measurement)
 
     return measurement
+
+
+# Hämta den senaste luftfuktighetsmätningen
+@app.get("/api/measurements/inside/humidity")
+def get_latest_measurement():
+
+    if not measurements:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No humidity measurements have been received"
+        )
+
+    return measurements[-1]
